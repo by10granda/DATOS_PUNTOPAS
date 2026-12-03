@@ -14,7 +14,8 @@ Vercel: Render ejecuta `npm run build` y luego `npm start`.
   respuestas.
 - Las imágenes del catálogo se redimensionan a 520 px y se convierten a JPEG en
   el proxy. Una imagen de 2 MB pasa a ~35 KB, así que un PDF de 60 productos ya
-  no descarga decenas de MB.
+  no descarga decenas de MB. La página del catálogo también usa el proxy, no
+  los PNG originales.
 - El catálogo y el dashboard de datos dejaron de pedirse con `no-store`.
 
 ## Pasos para desplegar
@@ -36,6 +37,22 @@ Vercel: Render ejecuta `npm run build` y luego `npm start`.
    instala dependencias y compila Vite.
 7. Cuando termine, abre la URL `https://datos-puntopas.onrender.com`
    (o la que Render asigne).
+
+Si más adelante subes un cambio a GitHub y el despliegue no se inicia solo,
+entra al servicio en Render y usa **Manual Deploy → Deploy latest commit**. El
+plan gratuito no incluye cron jobs ni despliegues programados.
+
+## Estado verificado
+
+- Servicio **Live** en <https://datos-puntopas.onrender.com>.
+- `/api/health` responde `{"ok":true}`.
+- Dashboard: unos **277 KB** por red con Brotli.
+- Catálogo: unos **91 KB** por red con Brotli.
+- Imágenes del catálogo: JPEG de 520 px, entre 15 y 45 KB.
+- PDF sin precio: 8 páginas, 60 códigos con stock, sin `$`, sin `IVA incl.` y
+  sin la columna `PRECIO`.
+- Las 7 variables SIAPE quedaron configuradas en Render.
+- Ancho de banda consumido en Render al momento de verificar: **~6 MB**.
 
 ## Qué verificar después del despliegue
 
