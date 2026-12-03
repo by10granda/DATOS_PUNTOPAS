@@ -316,7 +316,7 @@ function App() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <div className="rounded-full border border-corporateGreen/40 bg-white/10 px-5 py-2.5 text-sm font-black text-white shadow-lg">
-              Auto actualización: 30s{lastUpdated ? ` | ${lastUpdated}` : ''}
+              Auto actualización: {Math.round(AUTO_REFRESH_MS / 60000)} min{lastUpdated ? ` | ${lastUpdated}` : ''}
             </div>
           </div>
         </div>
