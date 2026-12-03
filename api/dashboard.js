@@ -19,6 +19,12 @@ const DASHBOARD_CACHE_ENTRIES = Number(process.env.DASHBOARD_CACHE_ENTRIES ?? 3)
 
 const dashboardTtl = (dateEnd) => dayjs(dateEnd).isBefore(dayjs().format('YYYY-MM-DD')) ? DASHBOARD_HISTORY_TTL_MS : DASHBOARD_TTL_MS;
 
+// The dashboard data is public and identical for every visitor, so the CDN can
+// absorb repeated refreshes instead of paying origin transfer for each one.
+const cacheControl = (catalog) => catalog
+  ? 'public, max-age=300, s-maxage=600, stale-while-revalidate=86400'
+  : 'public, max-age=60, s-maxage=120, stale-while-revalidate=600';
+
 const readDashboardCache = (key) => {
   const cached = dashboardCache.get(key);
   if (!cached) return null;
@@ -68,6 +74,7 @@ export default async function handler(req, res) {
     const compact = queryValue(query.compact) === '1';
     const catalog = queryValue(query.catalog) === '1';
     const transport = (payload) => catalog ? compactCatalog(payload) : compact ? compactDashboard(payload) : payload;
+    res.setHeader('Cache-Control', cacheControl(catalog));
     if (!branch) return res.status(200).json(transport(buildDashboard([], params)));
     resolveBranchConfig(branch);
     const cacheKey = JSON.stringify([branch, effectivePeriodMonths, search, category, brand, line, type, productCode, dateStart, dateEnd, compact, catalog]);

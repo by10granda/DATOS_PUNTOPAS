@@ -23,6 +23,9 @@ export default async function handler(req, res) {
 
   try {
     resolveBranchConfig(branch);
+    res.setHeader('Cache-Control', force
+      ? 'no-store'
+      : 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
     const cached = cache.get(cacheKey);
     if (cached && !force) return res.status(200).json(cached);
 

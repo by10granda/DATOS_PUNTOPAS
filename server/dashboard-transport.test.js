@@ -101,7 +101,7 @@ test('Vercel route: only compact=1 opts in, default JSON unchanged', async () =>
   for (const flag of [undefined, '0', 'true', '1']) {
     let result;
     const query = { ...params, branch: undefined, periodMonths: '1', compact: flag };
-    const res = { status(code) { assert.equal(code, 200); return this; }, json(value) { result = json(value); } };
+    const res = { setHeader() {}, status(code) { assert.equal(code, 200); return this; }, json(value) { result = json(value); } };
     await handler({ query }, res);
     const full = json(buildVercel([], { ...params, branch: null }));
     assert.deepEqual(rehydrateDashboard(result), full);

@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: datos-puntopas
+    runtime: node
+    plan: free
+    region: oregon
+    # --include=dev is required because Vite and Tailwind are devDependencies.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NPM_CONFIG_PRODUCTION
+        value: "false"
+      # SIAPE credentials. Values are entered in the Render dashboard, never
+      # committed to the repository.
+      - key: SIAPE_API_BASE_URL
+        sync: false
+      - key: SIAPE_API_USER
+        sync: false
+      - key: SIAPE_API_PASSWORD
+        sync: false
+      - key: SIAPE_API_USER_SUCURSAL2
+        sync: false
+      - key: SIAPE_API_PASSWORD_SUCURSAL2
+        sync: false
+      - key: SIAPE_API_USER_SUCURSAL3
+        sync: false
+      - key: SIAPE_API_PASSWORD_SUCURSAL3
+        sync: false

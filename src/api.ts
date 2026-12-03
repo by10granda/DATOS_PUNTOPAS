@@ -157,7 +157,7 @@ export async function fetchDashboard(params: {
 
 export async function fetchCatalog(branch: string): Promise<CatalogResponse> {
   const query = new URLSearchParams({ catalog: '1', branch, periodMonths: '1' });
-  const response = await fetch(apiUrl(`/api/dashboard?${query.toString()}`), { cache: 'no-store' });
+  const response = await fetch(apiUrl(`/api/dashboard?${query.toString()}`));
   if (!response.ok) {
     const body = await response.text();
     try {
@@ -174,7 +174,7 @@ export async function fetchProductOverview(periodMonths: number, refresh = false
   const query = new URLSearchParams({ periodMonths: String(periodMonths) });
   query.set('branch', branch);
   if (refresh) query.set('refresh', '1');
-  const response = await fetch(apiUrl(`/api/product-overview?${query.toString()}`));
+  const response = await fetch(apiUrl(`/api/product-overview?${query.toString()}`), refresh ? { cache: 'no-store' } : undefined);
   if (!response.ok) {
     const body = await response.text();
     try {
@@ -198,7 +198,7 @@ export async function fetchDataDashboard(params: {
   if (params.bucket === 'day') query.set('days', String(params.days ?? 7));
   else query.set('months', String(params.months ?? 12));
   if (params.refresh) query.set('refresh', '1');
-  const response = await fetch(apiUrl(`/api/data-dashboard?${query.toString()}`), { cache: 'no-store' });
+  const response = await fetch(apiUrl(`/api/data-dashboard?${query.toString()}`), params.refresh ? { cache: 'no-store' } : undefined);
   if (!response.ok) {
     const body = await response.text();
     try {

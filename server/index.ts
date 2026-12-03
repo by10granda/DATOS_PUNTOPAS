@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import compression from 'compression';
 import morgan from 'morgan';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -9,11 +10,13 @@ import { buildDashboard, buildProductOverview, compactCatalog, compactDashboard,
 import { createSnapshotLoader, loadSiapeProducts, loadWarehouseNames, resolveBranchConfig } from './siape';
 import type { SiapeSnapshot } from './siape';
 import type { Branch, PeriodMonths } from './types';
+import { loadProductImage, normalizeProductImageName } from '../lib/product-image.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3001);
 
 app.use(cors());
+app.use(compression());
 app.use(express.json({ limit: '10mb' }));
 app.use(morgan('dev'));
 
@@ -74,6 +77,14 @@ const dashboardTtl = (dateEnd: string) => dayjs(dateEnd).isBefore(dayjs().format
   ? DASHBOARD_HISTORY_TTL_MS
   : DASHBOARD_TTL_MS;
 
+// Public data, identical for every visitor: let the browser reuse it briefly and
+// the proxy absorb repeated refreshes. This is what keeps bandwidth bounded.
+const setDashboardCache = (res: express.Response, catalog: boolean) => {
+  res.setHeader('Cache-Control', catalog
+    ? 'public, max-age=300, s-maxage=600, stale-while-revalidate=86400'
+    : 'public, max-age=60, s-maxage=120, stale-while-revalidate=600');
+};
+
 const readDashboardCache = (key: string) => {
   const cached = dashboardCache.get(key);
   if (!cached) return null;
@@ -121,25 +132,26 @@ app.get('/api/health', (_req, res) => {
 app.get('/api/branches', async (req, res) => {
   const raw = typeof req.query.image === 'string' ? req.query.image : undefined;
   if (raw === undefined) {
+    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
     res.json(branches);
     return;
   }
-  const match = raw.match(/^(\d{1,8})_E\.png$/i);
-  if (!match) {
+  const file = normalizeProductImageName(raw);
+  if (!file) {
     res.status(400).json({ message: 'Imagen no válida' });
     return;
   }
-  const file = `${match[1].padStart(8, '0')}_E.png`;
   try {
-    const upstream = await fetch(`https://assets.distribuidor-puntopas.com/PRODUCTOS_ESMERALDAS2/${file}`, { signal: AbortSignal.timeout(20000) });
-    if (!upstream.ok) {
-      res.setHeader('Cache-Control', 'public, max-age=300');
-      res.status(upstream.status).end();
+    const image = await loadProductImage(file);
+    if (image.status !== 200 || !image.buffer) {
+      res.setHeader('Cache-Control', image.status === 404 ? 'public, max-age=300' : 'no-store');
+      res.status(image.status).end();
       return;
     }
-    res.setHeader('Content-Type', upstream.headers.get('content-type') ?? 'image/png');
+    res.setHeader('Content-Type', image.contentType);
+    res.setHeader('Content-Length', String(image.buffer.length));
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    res.end(Buffer.from(await upstream.arrayBuffer()));
+    res.status(200).send(image.buffer);
   } catch {
     res.status(502).json({ message: 'No se pudo obtener la imagen' });
   }
@@ -157,16 +169,17 @@ app.get('/api/dashboard', async (req, res) => {
 
   try {
     const { dateStart, dateEnd, effectivePeriodMonths } = resolveDateRange(req, periodMonths);
+    const catalog = req.query.catalog === '1';
+    setDashboardCache(res, catalog);
 
     if (!branch) {
       const payload = buildDashboard([], branches, { branch, periodMonths: effectivePeriodMonths, search, category, brand, line, type, productCode, dateStart, dateEnd });
-      res.json(req.query.catalog === '1' ? compactCatalog(payload) : req.query.compact === '1' ? compactDashboard(payload) : payload);
+      res.json(catalog ? compactCatalog(payload) : req.query.compact === '1' ? compactDashboard(payload) : payload);
       return;
     }
 
     resolveBranchConfig(branch);
     const compact = req.query.compact === '1';
-    const catalog = req.query.catalog === '1';
     const cacheKey = JSON.stringify([branch, effectivePeriodMonths, search, category, brand, line, type, productCode, dateStart, dateEnd, compact, catalog]);
     const cached = readDashboardCache(cacheKey);
     if (cached) {
@@ -210,6 +223,9 @@ app.get('/api/product-overview', async (req, res) => {
 
   try {
     resolveBranchConfig(branch);
+    res.setHeader('Cache-Control', force
+      ? 'no-store'
+      : 'public, max-age=300, s-maxage=900, stale-while-revalidate=86400');
     const cached = overviewCache.get(cacheKey);
     if (cached && !force) {
       res.json(cached.payload);
@@ -244,6 +260,9 @@ app.get('/api/data-dashboard', async (req, res) => {
 
   try {
     resolveBranchConfig(branch);
+    res.setHeader('Cache-Control', force
+      ? 'no-store'
+      : 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
     const cached = dataDashboardCache.get(cacheKey);
     if (cached && !force) {
       res.json(cached.payload);

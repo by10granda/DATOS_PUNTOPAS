@@ -7,6 +7,9 @@ import type { Branch, DashboardResponse, ProductOverviewResponse, ProductOvervie
 import { exportExcel, exportOverviewExcel, exportOverviewPdf, exportPdf, exportRecommendationsExcel, exportRecommendationsPdf, money, monthQuantity, monthQuantityColumns, percent, percentTwo, productValue, twoDecimals, warehouseStockLabel, warehouseStockTotal } from './utils';
 
 const periodOptions: PeriodMonths[] = [1, 2, 3, 6, 12];
+// A full dashboard refresh moves several megabytes. Five minutes keeps the
+// numbers current without burning the monthly transfer allowance.
+const AUTO_REFRESH_MS = 5 * 60 * 1000;
 const showAssistantWidget = false;
 const badgeColor = (signal: ProductRow['inventorySignal']) =>
   signal === 'Normal' ? 'bg-emerald-100 text-emerald-800' : signal === 'Atención' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800';
@@ -90,6 +93,7 @@ function App() {
   const hasLoadedRef = useRef(false);
   const showSpinnerRef = useRef(false);
   const spinnerRequestsRef = useRef(0);
+  const lastDashboardLoadRef = useRef(0);
   const [drawer, setDrawer] = useState<{ row: ProductRow; periodMonths: PeriodMonths } | null>(null);
   const [dailyDetailOpen, setDailyDetailOpen] = useState(false);
   const [recommendationsOpen, setRecommendationsOpen] = useState(false);
@@ -110,8 +114,12 @@ function App() {
   useEffect(() => {
     if (activePage === 'data') return;
     let active = true;
+    let interval: number | undefined;
 
-    const loadDashboard = () => {
+    const loadDashboard = (force = false) => {
+      // A hidden tab keeps its last snapshot; refreshing it only burns transfer.
+      if (!force && document.visibilityState === 'hidden') return;
+      lastDashboardLoadRef.current = Date.now();
       const showSpinner = showSpinnerRef.current || !hasLoadedRef.current;
       showSpinnerRef.current = false;
       if (showSpinner) {
@@ -147,11 +155,35 @@ function App() {
         });
     };
 
-    loadDashboard();
-    const interval = window.setInterval(loadDashboard, 30000);
+    const startInterval = () => {
+      if (interval !== undefined) return;
+      interval = window.setInterval(() => loadDashboard(), AUTO_REFRESH_MS);
+    };
+
+    const stopInterval = () => {
+      if (interval === undefined) return;
+      window.clearInterval(interval);
+      interval = undefined;
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        startInterval();
+        // Returning after a while should show current numbers, but a quick
+        // tab switch must not trigger another multi-megabyte download.
+        if (Date.now() - lastDashboardLoadRef.current >= 60 * 1000) loadDashboard();
+      } else {
+        stopInterval();
+      }
+    };
+
+    loadDashboard(true);
+    if (document.visibilityState === 'visible') startInterval();
+    document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       active = false;
-      window.clearInterval(interval);
+      stopInterval();
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [selectedBranch, periodMonths, search, selectedCategory, selectedBrand, selectedLine, selectedType, selectedProductCode, queryMode, appliedManualRange, dailyDetailOpen, activePage]);
 

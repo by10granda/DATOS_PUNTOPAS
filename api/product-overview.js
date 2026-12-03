@@ -22,6 +22,9 @@ export default async function handler(req, res) {
 
   try {
     resolveBranchConfig(branch);
+    res.setHeader('Cache-Control', force
+      ? 'no-store'
+      : 'public, max-age=300, s-maxage=900, stale-while-revalidate=86400');
     const cached = cache.get(cacheKey);
     if (cached && !force) return res.status(200).json(cached);
     const generatedAt = dayjs().format('YYYY-MM-DD HH:mm:ss');
