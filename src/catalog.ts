@@ -1,22 +1,20 @@
 import type { CatalogProduct } from './types';
 
-// Only the first branch publishes product pictures today. The rest show a
-// placeholder until their asset endpoint is available.
-const imageBase = 'https://assets.distribuidor-puntopas.com/PRODUCTOS_ESMERALDAS2';
-
 /**
- * Builds the asset URL for a product picture. Codes must be numeric so a code
- * like `PAS054` never resolves to an unrelated product image.
+ * Same-origin URL for a product picture. The proxy resizes the originals to a
+ * 520 px JPEG (~30 KB instead of 0.4-2 MB), which keeps both the catalog page
+ * and the PDF light. Codes must be numeric so a code like `PAS054` never
+ * resolves to an unrelated product image.
  */
 export const catalogImageUrl = (code: string): string | null => {
   if (!/^\d{1,8}$/.test(code)) return null;
-  return `${imageBase}/${code.padStart(8, '0')}_E.png`;
+  return `/api/branches?image=${code.padStart(8, '0')}_E.png`;
 };
 
 /**
  * Same-origin URL used by the PDF generator. The browser cannot read the
  * remote picture bytes directly because the asset host does not send CORS
- * headers, so a small proxy serves them.
+ * headers, so the same proxy serves them.
  */
 export const catalogPdfImageUrl = (code: string): string | null => {
   if (!/^\d{1,8}$/.test(code)) return null;

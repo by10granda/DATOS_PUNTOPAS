@@ -14,8 +14,8 @@ test('stock-only filter keeps products with positive stock', () => {
 });
 
 test('catalog images only resolve numeric codes', () => {
-  assert.equal(catalogImageUrl('41'), 'https://assets.distribuidor-puntopas.com/PRODUCTOS_ESMERALDAS2/00000041_E.png');
-  assert.equal(catalogImageUrl('00000166'), 'https://assets.distribuidor-puntopas.com/PRODUCTOS_ESMERALDAS2/00000166_E.png');
+  assert.equal(catalogImageUrl('41'), '/api/branches?image=00000041_E.png');
+  assert.equal(catalogImageUrl('00000166'), '/api/branches?image=00000166_E.png');
   assert.equal(catalogImageUrl('PAS054'), null);
   assert.equal(catalogImageUrl(''), null);
   assert.equal(catalogPdfImageUrl('41'), '/api/branches?image=00000041_E.png');
